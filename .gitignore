@@ -1,0 +1,12 @@
+__pycache__/
+venv/
+flask_session/
+registered_faces/
+htmlCopies/
+*.mp4
+*.zip
+*.exe
+*.csv
+*.dat
+
+node_modules/

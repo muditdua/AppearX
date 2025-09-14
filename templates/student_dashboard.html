@@ -1,0 +1,57 @@
+{% extends "layout.html" %}
+{% block title %}Student Dashboard{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-center">🎓 Student Dashboard</h2>
+
+  <div class="d-flex justify-content-center flex-wrap gap-4">
+
+    <!-- Register Face -->
+    {% if not face_registered %}
+    <div class="card shadow-sm text-center" style="width: 18rem;">
+      <div class="card-body">
+        <h5 class="card-title">📸 Register Face</h5>
+        <p class="card-text">Register your face with or without specs to enable attendance marking.</p>
+        <a href="/register_page" class="btn btn-primary">Start</a>
+      </div>
+    </div>
+    {% else %}
+    <div class="card shadow-sm text-center" style="width: 18rem;">
+      <div class="card-body">
+        <h5 class="card-title">✅ Face Registered</h5>
+        <p class="card-text">Your face is already registered in the system.</p>
+        <button class="btn btn-secondary" disabled>Completed</button>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Mark Attendance -->
+    <div class="card shadow-sm text-center" style="width: 18rem;">
+      <div class="card-body">
+        <h5 class="card-title">🕒 Mark Attendance</h5>
+        <p class="card-text">Use your face and location to mark your daily attendance.</p>
+        <a href="/attendance_page" class="btn btn-primary">Open</a>
+      </div>
+    </div>
+
+    <!-- View Attendance History -->
+    <div class="card shadow-sm text-center" style="width: 18rem;">
+      <div class="card-body">
+        <h5 class="card-title">📑 Attendance History</h5>
+        <p class="card-text">View your past attendance records and status.</p>
+        <a href="/student_attendance_history" class="btn btn-primary">Open</a>
+      </div>
+    </div>
+
+
+  </div>
+</div>
+<script>
+fetch("/ping", { method: "POST" }); // initial ping
+setInterval(() => {
+    fetch("/ping", { method: "POST" });
+}, 30000);
+</script>
+{% endblock %}
+

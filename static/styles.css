@@ -1,0 +1,16 @@
+body {
+  background: url("/static/images/background.jpg") no-repeat center center fixed;
+  background-size: cover; /* puri screen pe fit kare */
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+.content {
+  background-color: rgba(255, 255, 255, 0.85); /* halka white overlay for readability */
+  border-radius: 10px;
+  padding: 20px;
+  margin: 20px auto;
+  max-width: 1200px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}

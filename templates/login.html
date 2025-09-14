@@ -1,0 +1,100 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Log In
+{% endblock %}
+
+{% block main %}
+<style>
+.content {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+</style>
+<div class="d-flex justify-content-center align-items-center" style="min-height: 70vh;">
+    <div class="card shadow-lg p-4" style="max-width: 400px; width: 100%;">
+        <h3 class="text-center mb-4 text-primary fw-bold">Log In</h3>
+        <form action="/login" method="post">
+            <div class="mb-3">
+                <input class="form-control" id="enrollment_number" name="enrollment_number" 
+                       placeholder="Enrollment Number (11 digits)" type="text" required>
+            </div>
+            <div class="mb-3">
+                <input class="form-control" id="email" name="email" placeholder="Email" type="email" required>
+            </div>
+            <div class="mb-3 input-group">
+                <input class="form-control" id="login_password" name="password" placeholder="Password" type="password" required>
+                <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('login_password', this)">👁️</button>
+            </div>
+            <button class="btn btn-primary w-100" type="submit">Log In</button>
+        </form>
+    </div>
+</div>
+
+<script>
+function togglePassword(fieldId, btn) {
+    const field = document.getElementById(fieldId);
+    field.type = field.type === "password" ? "text" : "password";
+    btn.textContent = field.type === "password" ? "👁️" : "🙈";
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    const enrollmentInput = document.getElementById("enrollment_number");
+    const emailInput = document.getElementById("email");
+    const loginBtn = document.querySelector("button[type='submit']");
+
+    const enrollmentHelp = document.createElement("small");
+    enrollmentHelp.style.display = "block";
+    enrollmentHelp.style.marginTop = "5px";
+    enrollmentInput.parentNode.appendChild(enrollmentHelp);
+
+    const emailHelp = document.createElement("small");
+    emailHelp.style.display = "block";
+    emailHelp.style.marginTop = "5px";
+    emailInput.parentNode.appendChild(emailHelp);
+
+    // Regex patterns
+    const enrollmentRegex = /^\d{11}$/;   // Exactly 11 digits
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function validateForm() {
+        // Enforce digits only and max 11 chars
+        enrollmentInput.value = enrollmentInput.value.replace(/\D/g, "");
+        if (enrollmentInput.value.length > 11) {
+            enrollmentInput.value = enrollmentInput.value.slice(0, 11);
+        }
+
+        const enrollmentValid = enrollmentRegex.test(enrollmentInput.value.trim());
+        const emailValid = emailRegex.test(emailInput.value.trim());
+
+        // Enrollment validation
+        if (enrollmentInput.value.trim() === "") {
+            enrollmentHelp.textContent = "";
+        } else if (enrollmentValid) {
+            enrollmentHelp.textContent = "✅ Valid Enrollment Number (11 digits)";
+            enrollmentHelp.style.color = "green";
+        } else {
+            enrollmentHelp.textContent = "❌ Must be exactly 11 digits";
+            enrollmentHelp.style.color = "red";
+        }
+
+        // Email validation
+        if (emailInput.value.trim() === "") {
+            emailHelp.textContent = "";
+        } else if (emailValid) {
+            emailHelp.textContent = "✅ Valid Email";
+            emailHelp.style.color = "green";
+        } else {
+            emailHelp.textContent = "❌ Enter a valid Email";
+            emailHelp.style.color = "red";
+        }
+
+        // Enable button only if both are valid
+        loginBtn.disabled = !(enrollmentValid && emailValid);
+    }
+
+    enrollmentInput.addEventListener("input", validateForm);
+    emailInput.addEventListener("input", validateForm);
+});
+</script>
+{% endblock %}

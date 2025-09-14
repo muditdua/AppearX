@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block title %}Campuses{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+    <h2 class="mb-4 text-center">🏫 Campuses</h2>
+
+    <div class="mb-4 text-end">
+        <a href="/add_campus" class="btn btn-success">➕ Add New Campus</a>
+    </div>
+
+    {% if campuses %}
+        <ul class="list-group">
+            {% for campus in campuses %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ campus.name }}</strong> 
+                        <br>
+                        <small>{{ campus.boundary_count}} points defining the boundary</small>
+                    </div>
+                    <div>
+                        <a href="/edit_campus/{{ campus.id }}" class="btn btn-sm btn-secondary">Edit</a>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No campuses found. Click "Add New Campus" to create one.</p>
+    {% endif %}
+</div>
+{% endblock %}

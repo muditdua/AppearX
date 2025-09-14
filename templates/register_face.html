@@ -1,0 +1,157 @@
+{% extends "layout.html" %}
+{% block title %}Register Face{% endblock %}
+
+{% block main %}
+<h2 class="mb-3 text-center">Register Face</h2>
+
+<div class="text-center mb-3">
+    <p><strong>Name:</strong> {{ session['username'] }}</p>
+    <p><strong>Enrollment Number:</strong> {{ session['enrollment_number'] }}</p>
+</div>
+
+<!-- Specs choice -->
+<div id="specsChoice" class="text-center">
+    <p>Do you wear specs?</p>
+    <button class="btn btn-primary" onclick="startRegistration(true)">Yes</button>
+    <button class="btn btn-secondary" onclick="startRegistration(false)">No</button>
+</div>
+
+<!-- Webcam + Registration -->
+<div id="registerFormDiv" style="display:none;">
+    <div class="d-flex justify-content-center mb-3">
+        <video id="webcam" autoplay playsinline width="400" height="300" class="border"></video>
+    </div>
+
+    <div class="d-flex justify-content-center">
+        <button id="registerBtn" class="btn btn-success">Start Registration</button>
+    </div>
+
+    <div id="status" class="mt-3 text-center"></div>
+</div>
+
+<div id="phaseMessage" class="alert mt-3 text-center" style="display:none;"></div>
+
+<script>
+    setInterval(() => {
+    fetch("/ping", { method: "POST" });
+}, 30000); // every 30 seconds
+let wearSpecs = false;
+let currentPhase = 1;
+let webcamStream;
+let phase2Btn = null;
+
+// Setup webcam
+async function initWebcam() {
+    if (!webcamStream) {
+        webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        document.getElementById("webcam").srcObject = webcamStream;
+    }
+}
+
+// Capture frame
+function captureFrame() {
+    const video = document.getElementById("webcam");
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    return canvas.toDataURL("image/jpeg");
+}
+
+function startRegistration(specs) {
+    wearSpecs = specs;
+    document.getElementById("specsChoice").style.display = "none";
+    document.getElementById("registerFormDiv").style.display = "block";
+    initWebcam();
+}
+
+function resetPhase1() {
+    currentPhase = 1;
+    const msgBox = document.getElementById("phaseMessage");
+    msgBox.style.display = "none";
+    msgBox.innerHTML = "";
+    document.getElementById("registerBtn").disabled = false;
+
+    if (phase2Btn) {
+        phase2Btn.remove();
+        phase2Btn = null;
+    }
+}
+
+document.getElementById("registerBtn").addEventListener("click", async () => {
+    const msgBox = document.getElementById("phaseMessage");
+    msgBox.style.display = "block";
+    msgBox.className = "alert alert-info mt-3";
+    msgBox.innerText = "Processing...";
+    document.getElementById("registerBtn").disabled = true;
+
+    const name = "{{ session['username'] }}";
+    const enrollment = "{{ session['enrollment_number'] }}";
+
+    // ---------- SPECS FLOW ----------
+    if (wearSpecs && currentPhase === 1) {
+        const resp = await fetch("/register_face", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ name, enrollment, image: captureFrame(), phase: 1, with_specs: true })
+        });
+        const result = await resp.json();
+
+        if (result.status === "error") {
+            msgBox.className = "alert alert-warning mt-3";
+            msgBox.innerHTML = result.msg + "<br><button id='retryBtn' class='btn btn-primary mt-2'>Retry Phase 1</button>";
+            document.getElementById("retryBtn").addEventListener("click", resetPhase1);
+            return;
+        }
+
+        // Success Phase 1
+        msgBox.className = "alert alert-success mt-3";
+        msgBox.innerText = result.msg + " ✅ Now remove your specs for Phase 2.";
+        currentPhase = 2;
+
+        // Show Phase 2 button
+        if (!phase2Btn) {
+            phase2Btn = document.createElement("button");
+            phase2Btn.className = "btn btn-warning mt-2";
+            phase2Btn.innerText = "Capture Phase 2";
+            document.getElementById("registerFormDiv").appendChild(phase2Btn);
+
+            phase2Btn.addEventListener("click", async () => {
+                const resp2 = await fetch("/register_face", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({ name, enrollment, image: captureFrame(), phase: 2, with_specs: false })
+                });
+                const result2 = await resp2.json();
+
+                msgBox.className = result2.status === "error"
+                    ? "alert alert-danger mt-3"
+                    : "alert alert-success mt-3";
+                msgBox.innerText = result2.msg;
+
+                if (result2.status === "success") {
+                    phase2Btn.remove();
+                    phase2Btn = null;
+                    document.getElementById("registerBtn").disabled = false;
+                    currentPhase = 1;
+                }
+            });
+        }
+
+    } else {
+        // ---------- NO SPECS FLOW ----------
+        const resp = await fetch("/register_face", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ name, enrollment, image: captureFrame(), phase: 1, with_specs: false })
+        });
+        const result = await resp.json();
+        msgBox.className = result.status === "error"
+            ? "alert alert-danger mt-3"
+            : "alert alert-success mt-3";
+        msgBox.innerText = result.msg;
+        document.getElementById("registerBtn").disabled = false;
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "layout.html" %}
+
+{% block title %}Register Teacher{% endblock %}
+
+{% block main %}
+<style>
+.content {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+</style>
+<div class="d-flex justify-content-center align-items-center" style="min-height: 70vh;">
+  <div class="card shadow-lg p-4" style="max-width: 600px; width: 100%;">
+    <h3 class="text-center mb-4 text-primary fw-bold">Register Teacher</h3>
+    <form id="registerForm" action="/register" method="post" class="mx-auto w-100">
+      <div class="mb-3">
+        <input class="form-control" id="enrollment_number" name="enrollment_number" placeholder="Employee / Enrollment Number" type="text" required>
+      </div>
+      <div class="mb-3">
+        <input class="form-control" name="username" placeholder="Full Name" type="text" required>
+      </div>
+      <div class="mb-3 input-group">
+        <input class="form-control" id="password" name="password" placeholder="Password" type="password" required>
+        <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('password', this)">👁️</button>
+      </div>
+      <div class="mb-3 input-group">
+        <input class="form-control" id="confirmation" name="confirmation" placeholder="Confirm Password" type="password" required>
+        <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('confirmation', this)">👁️</button>
+      </div>
+      <div class="mb-3">
+        <input class="form-control" id="email" name="email" placeholder="Email" type="email" required>
+      </div>
+      <button class="btn btn-primary w-100" id="registerBtn" type="submit" disabled>Register Teacher</button>
+    </form>
+  </div>
+</div>
+<script>
+function togglePassword(fieldId, btn) {
+    const field = document.getElementById(fieldId);
+    field.type = field.type === "password" ? "text" : "password";
+    btn.textContent = field.type === "password" ? "👁️" : "🙈";
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    const enrollmentInput = document.getElementById("enrollment_number");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const confirmInput = document.getElementById("confirmation");
+    const registerBtn = document.getElementById("registerBtn");
+
+    const enrollmentHelp = document.getElementById("enrollmentHelp");
+    const emailHelp = document.getElementById("emailHelp");
+    const confirmHelp = document.getElementById("confirmHelp");
+
+    const enrollmentRegex = /^\d{11}$/;   // exactly 11 digits
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function validateForm() {
+        enrollmentInput.value = enrollmentInput.value.replace(/\D/g, "");
+        if (enrollmentInput.value.length > 11) {
+            enrollmentInput.value = enrollmentInput.value.slice(0, 11);
+        }
+        const enrollmentValid = enrollmentRegex.test(enrollmentInput.value.trim());
+        const emailValid = emailRegex.test(emailInput.value.trim());
+        const passwordsMatch = passwordInput.value.trim() !== "" && passwordInput.value === confirmInput.value;
+
+        // keep only digits in enrollment
+
+        // Enrollment validation
+       
+        if (enrollmentInput.value.trim() === "") {
+            enrollmentHelp.textContent = "";
+        } else if (enrollmentValid) {
+            enrollmentHelp.textContent = "✅ Valid Employee Number (11 digits)";
+            enrollmentHelp.style.color = "green";
+        } else {
+            enrollmentHelp.textContent = "❌ Must be exactly 11 digits";
+            enrollmentHelp.style.color = "red";
+        }
+
+        // Email validation
+        if (emailInput.value.trim() === "") {
+            emailHelp.textContent = "";
+        } else if (emailValid) {
+            emailHelp.textContent = "✅ Valid Email";
+            emailHelp.style.color = "green";
+        } else {
+            emailHelp.textContent = "❌ Enter a valid Email";
+            emailHelp.style.color = "red";
+        }
+
+        // Confirm password validation
+        if (confirmInput.value.trim() === "") {
+            confirmHelp.textContent = "";
+        } else if (passwordsMatch) {
+            confirmHelp.textContent = "✅ Passwords match";
+            confirmHelp.style.color = "green";
+        } else {
+            confirmHelp.textContent = "❌ Passwords do not match";
+            confirmHelp.style.color = "red";
+        }
+
+        // Enable button only if all valid
+        registerBtn.disabled = !(enrollmentValid && emailValid && passwordsMatch);
+    }
+
+    enrollmentInput.addEventListener("input", validateForm);
+    emailInput.addEventListener("input", validateForm);
+    passwordInput.addEventListener("input", validateForm);
+    confirmInput.addEventListener("input", validateForm);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block title %}Settings{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+    <h2 class="mb-4 text-center">⚙️ Settings</h2>
+    <div class="row">
+        <!-- Admins Card -->
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">👤 Admins</h5>
+                    <p class="card-text">Add new admins or manage existing ones.</p>
+                    <a href="/manage_admins" class="btn btn-primary">Manage Admins</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Campuses Card -->
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">🏫 Campuses</h5>
+                    <p class="card-text">Add or edit campus boundaries.</p>
+                    <a href="/campuses" class="btn btn-primary">Manage Campuses</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

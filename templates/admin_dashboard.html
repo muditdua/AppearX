@@ -1,0 +1,56 @@
+{% extends "layout.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-center">🛠 Admin Dashboard</h2>
+  
+  <div class="row justify-content-center g-4">
+
+    <!-- Manage Student Accounts -->
+    <div class="col-md-6 col-lg-3 d-flex justify-content-center">
+      <div class="card shadow-sm h-100 text-center w-100">
+        <div class="card-body">
+          <h5 class="card-title">📚 Manage Students</h5>
+          <p class="card-text">Edit, delete, or deregister faces.</p>
+          <a href="/admin_manage_students" class="btn btn-primary">Open</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Manage Teacher Accounts -->
+    <div class="col-md-6 col-lg-3 d-flex justify-content-center">
+      <div class="card shadow-sm h-100 text-center w-100">
+        <div class="card-body">
+          <h5 class="card-title">👩‍🏫 Manage Teachers</h5>
+          <p class="card-text">Edit, delete, or manage teacher accounts.</p>
+          <a href="/admin_manage_teachers" class="btn btn-primary">Open</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- View Attendance -->
+    <div class="col-md-6 col-lg-3 d-flex justify-content-center">
+      <div class="card shadow-sm h-100 text-center w-100">
+        <div class="card-body">
+          <h5 class="card-title">🎓 Attendance Records</h5>
+          <p class="card-text">View attendance logs for all students.</p>
+          <a href="/attendance_records" class="btn btn-primary">Open</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="col-md-6 col-lg-3 d-flex justify-content-center">
+      <div class="card shadow-sm h-100 text-center w-100">
+        <div class="card-body">
+          <h5 class="card-title">⚙ Settings</h5>
+          <p class="card-text">Configure system preferences (geofence, admin users, etc.).</p>
+          <a href="/settings" class="btn btn-secondary">Configure</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

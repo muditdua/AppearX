@@ -1,0 +1,48 @@
+{% extends "layout.html" %}
+{% block title %}Add Campus{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+    <h2 class="mb-4 text-center">➕ Add New Campus</h2>
+
+    <form action="/add_campus" method="post" id="addCampusForm" class="mx-auto" style="max-width: 600px;">
+        <div class="mb-3">
+            <input class="form-control" name="name" placeholder="Campus Name" type="text" required>
+        </div>
+
+        <h5>Boundary Points (Lat, Long)</h5>
+        <div id="boundaryPoints">
+            <!-- Initial 5 points -->
+            {% for i in range(5) %}
+            <div class="d-flex mb-2">
+                <input class="form-control me-2" name="latitude" placeholder="Latitude" type="number" step="any" required>
+                <input class="form-control" name="longitude" placeholder="Longitude" type="number" step="any" required>
+                <button type="button" class="btn btn-danger ms-2" onclick="removePoint(this)">❌</button>
+            </div>
+            {% endfor %}
+        </div>
+
+        <button type="button" class="btn btn-secondary mb-3" onclick="addPoint()">➕ Add Point</button>
+        <br>
+        <button type="submit" class="btn btn-primary w-100">Save Campus</button>
+    </form>
+</div>
+
+<script>
+function addPoint() {
+    const container = document.getElementById('boundaryPoints');
+    const div = document.createElement('div');
+    div.className = 'd-flex mb-2';
+    div.innerHTML = `
+        <input class="form-control me-2" name="latitude" placeholder="Latitude" type="number" step="any" required>
+        <input class="form-control" name="longitude" placeholder="Longitude" type="number" step="any" required>
+        <button type="button" class="btn btn-danger ms-2" onclick="removePoint(this)">❌</button>
+    `;
+    container.appendChild(div);
+}
+
+function removePoint(btn) {
+    btn.parentElement.remove();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "layout.html" %}
+
+{% block main %}
+<style>
+    /* sirf index ke liye dabba */
+.home-content {
+  max-width: 1400px !important;  /* dabba aur wide */
+  padding: 40px !important;      /* thoda spacious */
+}
+
+/* logo aur caption ke beech spacing */
+.home-content .mt-4 img {
+  margin-bottom: 20px;
+}
+
+</style>
+<div class="home-content text-center">
+    <h1>Welcome to Face Attendance System</h1>
+    <p style="font-size: 24px">This system allows you to register and mark attendance using facial recognition.</p>
+    <p style="font-size: 24px">Use the navbar above to login and start AppearXing</p>
+</div>
+<div class="mt-4 text-center">
+        <img src="{{ url_for('static', filename='bitmap.svg') }}" alt="Tagline" class="img-fluid" style="max-height: 120px;">
+        <!-- Agar png dikhana ho to upar wali line hata ke ye use karo -->
+        <!-- <img src="{{ url_for('static', filename='023aa33b-614a-43c3-a4f9-16b94a2688af.png') }}" alt="Tagline" class="img-fluid" style="max-height: 100px;"> -->
+</div>
+<div class="mt-2">
+    <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="60">
+        <text x="50%" y="50%" text-anchor="middle"
+              font-family="Poppins, Arial, sans-serif"
+              font-size="32"
+              fill="#00BFFF"
+              letter-spacing="4"
+              dominant-baseline="middle"
+              font-weight="bold">
+              
+            TAP. VERIFY. APPEAR.
+        </text>
+    </svg>
+</div>
+{% endblock %}
+<script>
+setInterval(() => {
+    fetch("/ping", { method: "POST" });
+}, 30000); // every 30 seconds
+</script>

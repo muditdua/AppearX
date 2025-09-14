@@ -1,0 +1,48 @@
+{% extends "layout.html" %}
+
+{% block title %}Confirm Face Deregistration{% endblock %}
+
+{% block main %}
+<div class="card shadow p-4 mt-5 mx-auto" style="max-width: 500px;">
+  <h3 class="text-danger">⚠️ Confirm Face Deregistration</h3>
+  <p>
+    Are you sure you want to <strong>remove face data</strong> for
+    <span class="text-primary">{{ user.username }}</span>?
+  </p>
+  <p><strong>Email:</strong> {{ user.email or "—" }}</p>
+  <p><strong>Enrollment:</strong> {{ user.enrollment_number }}</p>
+
+  <!-- Face UUID with copy button inline -->
+  <div class="d-flex align-items-center mb-1">
+    <p class="mb-0"><strong>Face UUID:</strong> 
+      <span id="faceUuid" class="text-danger">{{ user.face_uuid }}</span>
+    </p>
+    <button type="button" class="btn btn-outline-secondary btn-sm ms-2" 
+            onclick="copyUUID()">Copy</button>
+  </div>
+  <!-- Success message placeholder -->
+  <small id="copyMsg" class="text-success" style="display:none;">✅ Copied!</small>
+
+  <form method="POST" action="/deregister_face/{{ user.face_uuid }}" class="mt-3">
+    <div class="mb-3">
+      <input type="text" name="confirm_uuid" class="form-control"
+             placeholder="Enter Face UUID to confirm" required>
+    </div>
+    <div class="d-flex justify-content-between">
+      <a href="/admin_manage_students" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-danger">🚫 Permanently Deregister Face</button>
+    </div>
+  </form>
+</div>
+
+<script>
+function copyUUID() {
+  const uuid = document.getElementById("faceUuid").innerText;
+  navigator.clipboard.writeText(uuid).then(() => {
+    const msg = document.getElementById("copyMsg");
+    msg.style.display = "inline";
+    setTimeout(() => { msg.style.display = "none"; }, 2000); // hide after 2s
+  });
+}
+</script>
+{% endblock %}

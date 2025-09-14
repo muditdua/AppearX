@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% block title %}Teacher Dashboard{% endblock %}
+{% block main %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-center">👩‍🏫 Teacher Dashboard</h2>
+
+  <div class="d-flex justify-content-center flex-wrap gap-4">
+
+    <!-- View Attendance -->
+    <div class="card shadow-sm text-center" style="width: 18rem;">
+      <div class="card-body">
+        <h5 class="card-title">🎓 View Attendance</h5>
+        <p class="card-text">Check student attendance records and daily reports.</p>
+        <a href="/attendance_records" class="btn btn-primary">Open</a>
+      </div>
+    </div>
+
+    <!-- Manage Student Accounts (read-only) -->
+    <div class="card shadow-sm text-center" style="width: 18rem;">
+      <div class="card-body">
+        <h5 class="card-title">📚 Manage Students</h5>
+        <p class="card-text">View student details and linked face status.</p>
+        <a href="/teacher_manage_students" class="btn btn-primary">Open</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

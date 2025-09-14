@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block title %}Edit Student{% endblock %}
+
+{% block main %}
+<div class="container mt-4" style="max-width:600px;">
+  <h2 class="mb-4 text-center">✏️ Edit Student</h2>
+
+  <form method="POST" action="/edit_student/{{ student.id }}">
+    <div class="mb-3">
+      <label for="username" class="form-label">Name</label>
+      <input type="text" class="form-control" id="username" name="username" value="{{ student.username }}" required>
+    </div>
+
+    <div class="mb-3">
+      <label for="email" class="form-label">Email</label>
+      <input type="email" class="form-control" id="email" name="email" value="{{ student.email }}" required>
+    </div>
+
+    <div class="mb-3">
+      <label for="campus" class="form-label">Campus</label>
+      <select class="form-select" id="campus" name="campus_id" required>
+        <option value="">-- Select Campus --</option>
+        {% for campus in campuses %}
+          <option value="{{ campus.id }}" {% if campus.id == student.campus_id %}selected{% endif %}>
+            {{ campus.name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="d-flex justify-content-between">
+      <a href="/admin_manage_students" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">Save Changes</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block title %}Attendance Records{% endblock %}
+{% block main %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-center">🎓 Attendance Records</h2>
+  <table class="table table-striped">
+    <thead>
+      <tr>
+        <th>Student</th>
+        <th>Date & Time</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for record in attendance %}
+      <tr>
+        <td>{{ record.student_name }}</td>
+        <td>{{ record.timestamp }}</td>
+        <td>Present</td>  {# Since all entries in attendance mean "Present" #}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+<script>
+setInterval(() => {
+    fetch("/ping", { method: "POST" });
+}, 30000); // every 30 seconds
+</script>

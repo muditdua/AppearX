@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+
+{% block title %}Confirm Delete User{% endblock %}
+
+{% block main %}
+<h1 class="mb-4 text-danger text-center">⚠️ Confirm User Account Deletion</h1>
+
+<div class="card w-75 mx-auto shadow-sm border-danger">
+    <div class="card-body text-start">
+        <h5 class="card-title text-danger">{{ user.username }}</h5>
+        <p><strong>Role:</strong> {{ user.role }}</p>
+        <p><strong>Email:</strong> {{ user.email or "—" }}</p>
+        <p><strong>Enrollment Number:</strong> {{ user.enrollment_number }}</p>
+
+        <!-- UUID with copy button inline -->
+        <div class="d-flex align-items-center mb-1">
+            <p class="mb-0"><strong>UUID:</strong> 
+                <span id="accountUuid" class="text-danger">{{ user.account_uuid }}</span>
+            </p>
+            <button type="button" class="btn btn-outline-secondary btn-sm ms-2" 
+                    onclick="copyAccountUUID()">Copy</button>
+        </div>
+        <!-- Success message placeholder -->
+        <small id="copyAccountMsg" class="text-success" style="display:none;">✅ Copied!</small>
+    </div>
+</div>
+
+<div class="alert alert-warning w-75 mx-auto mt-4">
+    <p>⚠️ This action <strong>cannot be undone</strong>. 
+       To confirm, type the UUID below:</p>
+    <form action="/delete_user/{{ user.account_uuid }}" method="post">
+        <div class="mb-3">
+            <input type="text" name="confirm_uuid" class="form-control" 
+                   placeholder="Enter UUID to confirm" required>
+        </div>
+        <button type="submit" class="btn btn-danger">🗑 Permanently Delete User</button>
+        <a href="/admin_dashboard" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+
+<script>
+function copyAccountUUID() {
+  const uuid = document.getElementById("accountUuid").innerText;
+  navigator.clipboard.writeText(uuid).then(() => {
+    const msg = document.getElementById("copyAccountMsg");
+    msg.style.display = "inline";
+    setTimeout(() => { msg.style.display = "none"; }, 2000); // hide after 2s
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% block title %}My Attendance{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-center">📑 My Attendance Records</h2>
+
+  {% if attendance %}
+  <table class="table table-striped">
+    <thead>
+      <tr>
+        <th>Date & Time</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for record in attendance %}
+      <tr>
+        <td>{{ record.timestamp }}</td>
+        <td>Present</td>  {# Har record attendance ka matlab Present hai #}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="alert alert-info text-center">
+    No attendance records found yet.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+<script>
+setInterval(() => {
+    fetch("/ping", { method: "POST" });
+}, 30000); // every 30 seconds
+</script>

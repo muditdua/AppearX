@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block title %}Edit Admin{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+    <h2 class="mb-4 text-center">✏️ Edit Admin</h2>
+    <form id="editAdminForm" action="/edit_admin/{{ admin.id }}" method="post" class="mx-auto" style="max-width: 400px;">
+        <div class="mb-3">
+            <input class="form-control" name="username" placeholder="Username" type="text" value="{{ admin.username }}" required>
+        </div>
+        <div class="mb-3">
+            <input class="form-control" id="email" name="email" placeholder="Email" type="email" value="{{ admin.email }}" required>
+            <small id="emailHelp" class="form-text"></small>
+        </div>
+        <button class="btn btn-primary w-100" id="editAdminBtn" type="submit">Update Admin</button>
+    </form>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const emailInput = document.getElementById("email");
+    const editAdminBtn = document.getElementById("editAdminBtn");
+    const emailHelp = document.getElementById("emailHelp");
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function validateForm() {
+        const emailValid = emailRegex.test(emailInput.value.trim());
+        if (emailInput.value.trim() === "") {
+            emailHelp.textContent = "";
+        } else if (emailValid) {
+            emailHelp.textContent = "✅ Valid Email";
+            emailHelp.style.color = "green";
+        } else {
+            emailHelp.textContent = "❌ Enter a valid Email";
+            emailHelp.style.color = "red";
+        }
+        editAdminBtn.disabled = !emailValid;
+    }
+
+    emailInput.addEventListener("input", validateForm);
+    validateForm(); // initial check
+});
+</script>
+{% endblock %}

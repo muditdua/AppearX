@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+{% block title %}Manage Teachers{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-center">👩‍🏫 Manage Teachers</h2>
+
+  <div class="row mb-4">
+    <div class="col text-end">
+      <a href="/register_teacher" class="btn btn-success">➕ Register New Teacher</a>
+    </div>
+  </div>
+
+  <table class="table table-striped table-hover">
+    <thead class="table-dark">
+      <tr>
+        <th>Enrollment Number</th>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Account UUID</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for teacher in teachers %}
+      <tr>
+        <td>{{teacher.enrollment_number }}</td>
+        <td>{{ teacher.username }}</td>
+        <td>{{ teacher.email }}</td>
+        <td>{{ teacher.account_uuid }}</td>
+        <td>
+          <!-- Confirm Delete Account -->
+          <a href="/confirm_delete_user/{{ teacher.account_uuid }}" class="btn btn-danger btn-sm">Delete</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

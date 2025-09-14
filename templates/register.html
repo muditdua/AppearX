@@ -1,0 +1,78 @@
+{% extends "layout.html" %}
+
+{% block title %}
+Register User
+{% endblock %}
+
+{% block main %}
+<form id="registerForm" action="/register" method="post" class="mx-auto" style="max-width: 400px;">
+    <!-- Username -->
+    <div class="mb-3">
+        <input class="form-control" name="username" placeholder="Full Name" type="text" required>
+    </div>
+
+    <!-- Email -->
+    <div class="mb-3">
+        <input class="form-control" id="email" name="email" placeholder="Email" type="email" required>
+    </div>
+
+    <!-- Password -->
+    <div class="mb-3 input-group">
+        <input class="form-control" id="password" name="password" placeholder="Password" type="password" required>
+        <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('password', this)">👁️</button>
+    </div>
+
+    <!-- Confirm Password -->
+    <div class="mb-3 input-group">
+        <input class="form-control" id="confirmation" name="confirmation" placeholder="Confirm Password" type="password" required>
+        <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('confirmation', this)">👁️</button>
+    </div>
+
+    <!-- Role -->
+    <div class="mb-3">
+        <select class="form-control" name="role" required>
+            <option value="">-- Select Role --</option>
+            <option value="student">Student</option>
+            <option value="teacher">Teacher</option>
+        </select>
+    </div>
+
+    <!-- Campus (only for students) -->
+    <div class="mb-3" id="campusSelectDiv">
+        <label>Assign Campus</label>
+        <select class="form-control" name="campus_id">
+            <option value="">-- Select Campus --</option>
+            {% for campus in campuses %}
+                <option value="{{ campus.id }}">{{ campus.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Submit -->
+    <button class="btn btn-primary w-100" type="submit">Register</button>
+</form>
+
+<script>
+function togglePassword(fieldId, btn) {
+    const field = document.getElementById(fieldId);
+    field.type = field.type === "password" ? "text" : "password";
+    btn.textContent = field.type === "password" ? "👁️" : "🙈";
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    const roleSelect = document.querySelector("select[name='role']");
+    const campusDiv = document.getElementById("campusSelectDiv");
+
+    roleSelect.addEventListener("change", function() {
+        if (this.value === "student") {
+            campusDiv.style.display = "block";
+        } else {
+            campusDiv.style.display = "none";
+        }
+    });
+
+    // initially hide campus if not student
+    campusDiv.style.display = roleSelect.value === "student" ? "block" : "none";
+});
+</script>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+{% block title %}Manage Students{% endblock %}
+
+{% block main %}
+<div class="container mt-4">
+  <h2 class="mb-4 text-center">📚 Manage Students</h2>
+
+  <div class="row mb-4">
+    <div class="col text-end">
+      <a href="/register_student" class="btn btn-success">➕ Register New Student</a>
+    </div>
+  </div>
+
+  <table class="table table-striped table-hover">
+    <thead class="table-dark">
+      <tr>
+        <th>Enrollment</th>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Campus</th>
+        <th>Account UUID</th>
+        <th>Face UUID</th>
+        <th>Actions</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for student in students %}
+      <tr>
+        <td>{{ student.enrollment_number }}</td>
+        <td>{{ student.username }}</td>
+        <td>{{ student.email }}</td>
+        <td>
+          {% if student.campus_name %}
+            {{ student.campus_name }}
+          {% else %}
+            ❌ Not Assigned
+          {% endif %}
+        </td>
+        <td>{{ student.account_uuid }}</td>
+        <td>
+          {% if student.face_uuid %}
+            {{ student.face_uuid }}
+          {% else %}
+            ❌ Not Registered
+          {% endif %}
+        </td>
+        <td>
+          <div class="d-flex flex-column gap-1">
+            <!-- Edit Student -->
+            <a href="/edit_student/{{ student.id }}" class="btn btn-info btn-sm">
+              ✏️ Edit
+            </a>
+
+            <!-- Confirm Delete Account -->
+            <a href="/confirm_delete_user/{{ student.account_uuid }}" class="btn btn-danger btn-sm">
+              🗑 Delete
+            </a>
+
+            <!-- Deregister Face -->
+            {% if student.face_uuid %}
+            <form method="POST" action="/deregister_face">
+              <a href="/confirm_deregister_face/{{ student.face_uuid }}" class="btn btn-warning btn-sm">
+                🚫 Deregister Face</a>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+          <td style="display:flex; align-items:center; gap:5px;">
+          {% if student.online %}
+            <span style="display:inline-block; width:14px; height:14px; border-radius:50%; background-color:green;"></span> Online
+          {% else %}
+            <span style="display:inline-block; width:14px; height:14px; border-radius:50%; background-color:red;"></span> Offline
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "layout.html" %}
+
+{% block title %}Mark Attendance{% endblock %}
+
+{% block main %}
+<h2 class="mb-3 text-center">Mark Attendance</h2>
+
+<div class="d-flex justify-content-center">
+    <video id="webcam" autoplay playsinline width="400" height="300" class="border"></video>
+</div>
+
+<div class="d-flex justify-content-center mt-3">
+    <button id="markBtn" class="btn btn-primary btn-lg">Mark Attendance</button>
+</div>
+
+<p id="result" class="mt-3 text-center fs-5"></p>
+
+<script>
+    setInterval(() => {
+    fetch("/ping", { method: "POST" });
+}, 30000); // every 30 seconds
+let webcamStream;
+
+// Initialize webcam
+async function initWebcam() {
+    webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    document.getElementById("webcam").srcObject = webcamStream;
+}
+
+// Capture one frame as base64
+function captureFrame() {
+    const video = document.getElementById("webcam");
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    return canvas.toDataURL("image/jpeg");
+}
+
+// Helper: capture multiple frames with short delay
+async function captureMultipleFrames(count = 3, delay = 300) {
+    const frames = [];
+    for (let i = 0; i < count; i++) {
+        frames.push(captureFrame());
+        await new Promise(r => setTimeout(r, delay)); // wait before next frame
+    }
+    return frames;
+}
+
+// Start webcam immediately
+initWebcam();
+
+// Handle attendance marking
+document.getElementById("markBtn").addEventListener("click", async () => {
+    const resultEl = document.getElementById("result");
+    resultEl.innerText = "Processing, please wait...";
+
+    if (!navigator.geolocation) {
+        resultEl.innerText = "Geolocation not supported by your browser.";
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(async (position) => {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+
+        try {
+            // Capture 3 frames for anti-spoofing
+            const frames = await captureMultipleFrames(3, 300);
+
+            const response = await fetch("/mark_attendance", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    frames: frames,
+                    latitude: latitude,
+                    longitude: longitude
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.status === "success") {
+                const displayName = data.msg.replace("_specs", "").replace("_nospecs", "");
+                resultEl.innerText = displayName;
+            } else {
+                resultEl.innerText = data.msg;
+            }
+        } catch (err) {
+            resultEl.innerText = "Error: " + err;
+        }
+
+    }, (error) => {
+        resultEl.innerText = "Geolocation not provided. Please allow location access.";
+    });
+});
+</script>
+
+
+{% endblock %}
