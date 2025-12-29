@@ -1,13 +1,21 @@
 import sys
 import os
-from flask import Flask, render_template, request, jsonify, redirect, session, flash
+import warnings, logging
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"  # 0=all, 1=INFO, 2=WARNING, 3=ERROR
+logging.getLogger("tensorflow").setLevel(logging.ERROR)
+logging.getLogger("jax").setLevel(logging.ERROR)
+logging.getLogger("absl").setLevel(logging.ERROR)
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+from flask import Flask, render_template, request, jsonify, redirect, session, flash, url_for
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 import torch
+import time
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 from datetime import datetime , timedelta
 import pytz
 from cs50 import SQL
+import json
 from functools import wraps
 import uuid
 import cv2
@@ -17,9 +25,15 @@ import sqlite3
 from deepface import DeepFace
 from numpy.linalg import norm
 import re
+import random
+import string
 from glasses_detector import EyeglassesClassifier   # ---------- FLASK APP ----------
 sys.path.append(os.path.join(os.path.dirname(__file__), "Silent-Face-Anti-Spoofing-master/src"))
 from model_lib.MiniFASNet import MiniFASNetV2
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+
+
 
 # For India Standard Time (IST)
 
@@ -27,7 +41,11 @@ from model_lib.MiniFASNet import MiniFASNetV2
 model = MiniFASNetV2(conv6_kernel=(5,5), num_classes=3).to(device)
 
 # Load checkpoint trained with DataParallel
-checkpoint = torch.load(r"D:\Bca Sem 3\Python\AttendX\2.7_80x80_MiniFASNetV2.pth", map_location=device)
+checkpoint = torch.load(r"D:\Bca Sem 3\Python\AppearX\2.7_80x80_MiniFASNetV2.pth", map_location=device)
+# Setup Limiter: Ye user ke IP address se unhe track karega
+
+
+
 
 # remove 'module.' prefix
 from collections import OrderedDict
@@ -40,12 +58,40 @@ model.load_state_dict(new_state_dict)
 model.eval()
 
 app = Flask(__name__)
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=1)
+app.config["SESSION_REFRESH_EACH_REQUEST"] = True
 app.config["SESSION_PERMANENT"] = False
 app.config["SESSION_TYPE"] = "filesystem"
 Session(app)
 app.secret_key = "SecretKey"
 db = SQL("sqlite:///database.db")  # SQLite DB file
 DB_FILE = "database.db"
+def get_config():
+    try:
+        with open("config.json", "r") as f:
+            return json.load(f)
+    except Exception as e:
+        # Fallback settings agar file delete ho jaye
+        return {
+            "admin_login_enabled": True, 
+            "rate_limit_enabled": True, 
+            "login_limit": "5 per minute"
+        }
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=[],
+    storage_uri="memory://", # Isse limits RAM mein store hongi
+    enabled=get_config().get("rate_limit_enabled")
+)
+
+@app.errorhandler(429)
+def ratelimit_handler(e):
+    return apology(
+        "Too Many Requests", 
+        429,
+        back_url=url_for('home')
+    )
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -53,9 +99,33 @@ def login_required(f):
             return redirect("/login")
         return f(*args, **kwargs)
     return decorated_function
-def apology(message, code=400):
+@app.before_request
+def manage_session_timeout():
+    config = get_config()
+    user_role = session.get("role") 
+
+    # Agar Admin ya Teacher hai, toh unhe 'Permanent' hone se bachao
+    if user_role in ['admin', 'teacher']:
+        session.permanent = False
+        session.pop("end_time", None)
+        return # Seedha yahan se return kar jao, niche mat jao
+
+    # Sirf Students ke liye timeout logic
+    if config.get("session_timeout_enabled") and user_role == 'student':
+        session.permanent = True
+        current_time = time.time()
+        if "end_time" not in session or session["end_time"] < current_time:
+            session["end_time"] = current_time + 120
+    else:
+        session.permanent = False
+        session.pop("end_time", None)
+    
+    session.modified = True
+def apology(message, code=400, mst="🚑 Please check your input and try again.", back_url=None):
     """Render message as an apology to user (Bootstrap card style)."""
-    return render_template("apology.html", message=message, code=code), code
+    if not back_url:
+        back_url = request.referrer or url_for('index')
+    return render_template("apology.html", message=message, code=code, mst=mst, back_url=back_url), code
 def is_real_face(frame):
     try:
         # Convert OpenCV BGR to RGB
@@ -177,7 +247,7 @@ def register():
             else:
                 # Teachers/admins: campus_id NULL
                 db.execute(
-                    "INSERT INTO users (enrollment_number, username, email, hash, role, account_uuid, created_id) "
+                    "INSERT INTO users (enrollment_number, username, email, hash, role, account_uuid, created_at) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
                     enrollment, username, email, hash_pw, role, account_uuid, now
                 )
@@ -224,10 +294,31 @@ def delete_user(uuid):
     db.execute("DELETE FROM users WHERE account_uuid = ?", uuid)
     flash("✅ User account deleted successfully.")
     return redirect("/admin_dashboard")
+@app.route("/toggle_setting/<setting_name>")
+def toggle_setting(setting_name):
+    if session.get("role") != "admin":
+        return redirect("/")
 
+    # 1. Read the current file
+    with open("config.json", "r") as f:
+        config = json.load(f)
+
+    # 2. Flip the boolean (True to False, or False to True)
+    if setting_name in config and isinstance(config[setting_name], bool):
+        config[setting_name] = not config[setting_name]
+
+        # 3. Save it back to the file
+        with open("config.json", "w") as f:
+            json.dump(config, f, indent=4)
+
+    return redirect(request.referrer or "/admin_dashboard")
 
 
 @app.route("/login", methods=["GET", "POST"])
+@limiter.limit(
+    lambda: get_config().get("login_limit"), 
+    methods=["POST"],
+    exempt_when=lambda: get_config().get("rate_limit_enabled") == false )
 def login():
     session.clear()
     if request.method == "POST":
@@ -256,14 +347,36 @@ def login():
         session["role"] = rows[0]["role"]
         session["username"] = rows[0]["username"]
         session["enrollment_number"] = rows[0]["enrollment_number"]
-        session["face_registered"] = rows[0]["face_registered"]
+        session["face-registered"] = rows[0]["face_registered"]
+        config = get_config()
+        # Condition: Timeout ON ho AND user Student ho
+        if config.get("session_timeout_enabled") and session["role"] == 'student':
+            session.permanent = True
+            session["end_time"] = time.time() + 120
+        else:
+            # Admins/Teachers/Disabled switch ke liye non-permanent
+            session.permanent = False
+            session.pop("end_time", None)
 
-        if session["role"] == "student":
+        session.modified = True
+        if session["role"] == "admin" and not get_config().get("admin_login_enabled"):
+            session.clear() # Kill the session so they don't stay logged in
+            return apology("Admin login is disabled.", 403, "Please contact the IT department.")
+        elif session["role"] == "student":
             return redirect("/student_dashboard")
         elif session["role"] == "teacher":
             return redirect("/teacher_dashboard")
-        else:
+        elif session["role"] == "admin":
             return redirect("/admin_dashboard")
+        else:
+            session.clear()
+            return apology("""How did you get here? Trying to be sneaky huh bitch
+                           how the hell did you get this role
+                           tryna become a smart ahh nihha?""", 696969, """Go back where you belong kiddo
+                           your mum didnt feed you enough bud to break in here,
+                           go back and do something real bro go touch grass
+                           you aint got enough guts to break into this pandora's box child
+                           😝""")
 
     return render_template("login.html")
 
@@ -271,7 +384,9 @@ def login():
 def inject_user():
     return dict(
         username=session.get("username"),
-        role=session.get("role")
+        role=session.get("role"),
+        config=get_config(),          # Sends the live JSON settings
+        now_ts=int(time.time())       # Sends the current server time
     )
 
 
@@ -436,7 +551,8 @@ def register_face():
         # Glasses validation
         if phase == 1 and with_specs:
             wearing = is_wearing_glasses(frame)
-            if wearing is False:
+            print("DEBUG >>> Glasses detector output:", wearing)
+            if not wearing:
                 return jsonify({"status": "error", "msg": "❌ Please wear your specs for Phase 1!"})
             elif wearing is None:
                 # uncertain, let it pass but warn
@@ -444,7 +560,7 @@ def register_face():
 
         elif phase == 2 and not with_specs:
             wearing = is_wearing_glasses(frame)
-            if wearing is True:
+            if wearing:
                 return jsonify({"status": "error", "msg": "❌ Remove your specs for Phase 2!"})
             elif wearing is None:
                 return jsonify({"status": "warning", "msg": "⚠️ Specs detection uncertain, continue carefully."})
@@ -466,9 +582,9 @@ def register_face():
         # - Phase 1 done (if no-specs flow)
         if (not with_specs) or (phase == 2):
             db.execute("UPDATE users SET face_registered = 1, face_uuid = ? WHERE id = ?", face_uuid, session["user_id"])
-            session["face_registered"] = 1
+            session["face-registered"] = True
 
-        return jsonify({"status": "success", "msg": f"✅ Phase {phase} registered for {name}", "face_registered": 1})
+        return jsonify({"status": "success", "msg": f"✅ Phase {phase} registered for {name}"})
 
     except Exception as e:
         return jsonify({"status": "error", "msg": f"Registration failed: {str(e)}"})
@@ -582,11 +698,11 @@ def admin_manage_students():
 
     # Current UTC time
     now = datetime.utcnow()
-    threshold = now - timedelta(seconds=30)
+    threshold = now - timedelta(seconds=10)
     threshold_str = threshold.strftime("%Y-%m-%d %H:%M:%S")  # pass as string to SQLite
 
     students = db.execute("""
-        SELECT u.id, u.username, u.email, u.enrollment_number, u.account_uuid, u.face_uuid,
+        SELECT u.id, u.username, u.email, u.enrollment_number, u.account_uuid, u.face_uuid, u.current_page,
                c.name AS campus_name,
                CASE WHEN u.last_active > ? THEN 1 ELSE 0 END AS online
         FROM users u
@@ -737,7 +853,7 @@ def deregister_face(face_uuid):
 
     # Clear user face data
     db.execute("UPDATE users SET face_uuid = NULL, face_registered = 0 WHERE face_uuid = ?", face_uuid)
-    session["face_registered"] = 0
+    session["face-registered"] = 0
     flash("✅ Face deregistered successfully!")
     return redirect("/admin_manage_students")
 
@@ -745,97 +861,191 @@ def deregister_face(face_uuid):
 
 
 
+# @app.route('/mark_attendance', methods=["POST"])
+# def mark_attendance():
+#     try:
+#         data = request.json
+#         frames = data.get("frames", [])
+#         latitude = float(data.get("latitude"))
+#         longitude = float(data.get("longitude"))
+
+#         if not frames:
+#             return jsonify({"status": "error", "msg": "No frames provided"})
+#         if latitude is None or longitude is None:
+#             return jsonify({"status": "error", "msg": "Geolocation not provided"})
+
+#         # ---------- Geofencing ----------
+#         student_row = db.execute("SELECT campus_id FROM users WHERE id = ?", session["user_id"])
+#         if not student_row or not student_row[0]["campus_id"]:
+#             return jsonify({"status": "error", "msg": "Student not assigned to any campus"})
+#         campus_id = student_row[0]["campus_id"]
+#         boundaries = db.execute(
+#             "SELECT latitude, longitude FROM campus_boundaries WHERE campus_id = ? ORDER BY point_order ASC",
+#             campus_id
+#         )
+#         polygon = [(float(b["latitude"]), float(b["longitude"])) for b in boundaries]
+
+#         def point_in_polygon(lat, lon, poly):
+#             num = len(poly)
+#             j = num - 1
+#             inside = False
+#             for i in range(num):
+#                 yi, xi = poly[i]
+#                 yj, xj = poly[j]
+#                 if ((xi > lon) != (xj > lon)) and (lat < (yj - yi) * (lon - xi) / (xj - xi + 1e-10) + yi):
+#                     inside = not inside
+#                 j = i
+#             return inside
+
+#         if not point_in_polygon(latitude, longitude, polygon):
+#             return jsonify({"status": "error", "msg": "❌ You are outside your campus! Attendance denied."})
+
+#         # ---------- Anti-Spoofing ----------
+#         for idx, image_data in enumerate(frames):
+#             try:
+#                 img_bytes = base64.b64decode(image_data.split(",")[1])
+#                 np_arr = np.frombuffer(img_bytes, np.uint8)
+#                 face_frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+
+#                 # Face extraction
+#                 faces = DeepFace.extract_faces(img_path=face_frame, detector_backend='opencv', enforce_detection=True)
+#                 if len(faces) == 0:
+#                     return jsonify({"status": "error", "msg": f"❌ No face detected in frame {idx+1}"})
+#                 face_cropped = faces[0]["face"]
+
+#                 # Resize + RGB
+#                 face_resized = cv2.resize(face_cropped, (80, 80)).astype(np.uint8)
+#                 if len(face_resized.shape) == 2:
+#                     face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_GRAY2RGB)
+#                 else:
+#                     face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_BGR2RGB)
+
+#                 # Tensor
+#                 img_tensor = torch.tensor(face_rgb.transpose(2,0,1)).unsqueeze(0).float().to(device)/255.0
+
+#                 output = model(img_tensor)
+#                 probs = torch.softmax(output, dim=1).detach().cpu().numpy()[0]
+
+#                 # Calibrate REAL_CLASS only on first run
+#                 if idx == 0:
+#                     REAL_CLASS = np.argmax(probs)
+#                 pred_class = np.argmax(probs)
+
+#                 if pred_class != REAL_CLASS:
+#                     return jsonify({"status": "error", "msg": f"❌ Spoof detected in frame {idx+1}"})
+
+#             except Exception as e:
+#                 return jsonify({"status": "error", "msg": f"Anti-spoofing failed on frame {idx+1}: {str(e)}"})
+
+#         # ---------- Face Recognition ----------
+#         first_frame = frames[0]
+#         img_bytes = base64.b64decode(first_frame.split(",")[1])
+#         np_arr = np.frombuffer(img_bytes, np.uint8)
+#         frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+
+#         embedding = DeepFace.represent(frame, model_name="Facenet", enforce_detection=False)[0]["embedding"]
+
+#         # ---------- Match embedding ----------
+#         conn = sqlite3.connect(DB_FILE)
+#         c = conn.cursor()
+#         c.execute("SELECT name, embedding_specs, embedding_nospecs FROM students")
+#         students = c.fetchall()
+#         conn.close()
+
+#         best_match, best_score = None, 0.0
+#         for name, emb_specs, emb_nospecs in students:
+#             for emb_bytes in (emb_specs, emb_nospecs):
+#                 if emb_bytes is None:
+#                     continue
+#                 stored_embedding = np.frombuffer(emb_bytes, dtype=np.float32)
+#                 score = cosine_similarity(embedding, stored_embedding)
+#                 if score > best_score:
+#                     best_score, best_match = score, name
+
+#         if not best_match or best_score < 0.65:
+#             return jsonify({"status": "error", "msg": "Face not recognized"})
+
+#         # Check logged-in user
+#         user_row = db.execute("SELECT username FROM users WHERE id = ?", session["user_id"])
+#         if user_row[0]["username"] != best_match:
+#             return jsonify({"status": "error", "msg": f"Face does not match logged-in account ({user_row[0]['username']})"})
+
+#         # Mark attendance
+#         conn = sqlite3.connect(DB_FILE)
+#         c = conn.cursor()
+#         ist = pytz.timezone('Asia/Kolkata')
+#         now = datetime.now(ist).strftime('%Y-%m-%d %H:%M:%S')
+#         c.execute("INSERT INTO attendance (student_name, timestamp) VALUES (?, ?)", (best_match, now))
+#         conn.commit()
+#         conn.close()
+
+#         return jsonify({"status": "success", "msg": f"✅ Attendance marked for {best_match}"})
+
+#     except Exception as e:
+#         return jsonify({"status": "error", "msg": str(e)})
 @app.route('/mark_attendance', methods=["POST"])
 def mark_attendance():
+    data = request.json
+    image_data = data.get("image")
+    latitude = data.get("latitude")   # student's current latitude
+    longitude = data.get("longitude") # student's current longitude
+
+    if not image_data:
+        return jsonify({"status": "error", "msg": "No image provided"})
+    if latitude is None or longitude is None:
+        return jsonify({"status": "error", "msg": "Geolocation not provided"})
+
+    # ---------- Geofencing Helper ----------
+    def point_in_polygon(lat, lon, polygon):
+        num = len(polygon)
+        j = num - 1
+        inside = False
+        for i in range(num):
+            yi, xi = polygon[i]
+            yj, xj = polygon[j]
+            if ((xi > lon) != (xj > lon)) and (lat < (yj - yi) * (lon - xi) / (xj - xi + 1e-10) + yi):
+                inside = not inside
+            j = i
+        return inside
+
+    # ---------- Decode face image ----------
     try:
-        data = request.json
-        frames = data.get("frames", [])
-        latitude = float(data.get("latitude"))
-        longitude = float(data.get("longitude"))
+        img_bytes = base64.b64decode(image_data.split(",")[1])
+        np_arr = np.frombuffer(img_bytes, np.uint8)
+        frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+    except Exception as e:
+        return jsonify({"status": "error", "msg": f"Image decode failed: {str(e)}"})
 
-        if not frames:
-            return jsonify({"status": "error", "msg": "No frames provided"})
-        if latitude is None or longitude is None:
-            return jsonify({"status": "error", "msg": "Geolocation not provided"})
-
-        # ---------- Geofencing ----------
+    # ---------- Geofencing Check ----------
+    try:
         student_row = db.execute("SELECT campus_id FROM users WHERE id = ?", session["user_id"])
         if not student_row or not student_row[0]["campus_id"]:
             return jsonify({"status": "error", "msg": "Student not assigned to any campus"})
+
         campus_id = student_row[0]["campus_id"]
         boundaries = db.execute(
             "SELECT latitude, longitude FROM campus_boundaries WHERE campus_id = ? ORDER BY point_order ASC",
             campus_id
         )
-        polygon = [(float(b["latitude"]), float(b["longitude"])) for b in boundaries]
-
-        def point_in_polygon(lat, lon, poly):
-            num = len(poly)
-            j = num - 1
-            inside = False
-            for i in range(num):
-                yi, xi = poly[i]
-                yj, xj = poly[j]
-                if ((xi > lon) != (xj > lon)) and (lat < (yj - yi) * (lon - xi) / (xj - xi + 1e-10) + yi):
-                    inside = not inside
-                j = i
-            return inside
+        polygon = [(b["latitude"], b["longitude"]) for b in boundaries]
 
         if not point_in_polygon(latitude, longitude, polygon):
             return jsonify({"status": "error", "msg": "❌ You are outside your campus! Attendance denied."})
 
-        # ---------- Anti-Spoofing ----------
-        for idx, image_data in enumerate(frames):
-            try:
-                img_bytes = base64.b64decode(image_data.split(",")[1])
-                np_arr = np.frombuffer(img_bytes, np.uint8)
-                face_frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+    except Exception as e:
+        return jsonify({"status": "error", "msg": f"Geofencing check failed: {str(e)}"})
 
-                # Face extraction
-                faces = DeepFace.extract_faces(img_path=face_frame, detector_backend='opencv', enforce_detection=True)
-                if len(faces) == 0:
-                    return jsonify({"status": "error", "msg": f"❌ No face detected in frame {idx+1}"})
-                face_cropped = faces[0]["face"]
+    # ---------- Face Recognition + Attendance ----------
+    try:
+        embedding = DeepFace.represent(frame, model_name="Facenet", enforce_detection=True)[0]["embedding"]
 
-                # Resize + RGB
-                face_resized = cv2.resize(face_cropped, (80, 80)).astype(np.uint8)
-                if len(face_resized.shape) == 2:
-                    face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_GRAY2RGB)
-                else:
-                    face_rgb = cv2.cvtColor(face_resized, cv2.COLOR_BGR2RGB)
-
-                # Tensor
-                img_tensor = torch.tensor(face_rgb.transpose(2,0,1)).unsqueeze(0).float().to(device)/255.0
-
-                output = model(img_tensor)
-                probs = torch.softmax(output, dim=1).detach().cpu().numpy()[0]
-
-                # Calibrate REAL_CLASS only on first run
-                if idx == 0:
-                    REAL_CLASS = np.argmax(probs)
-                pred_class = np.argmax(probs)
-
-                if pred_class != REAL_CLASS:
-                    return jsonify({"status": "error", "msg": f"❌ Spoof detected in frame {idx+1}"})
-
-            except Exception as e:
-                return jsonify({"status": "error", "msg": f"Anti-spoofing failed on frame {idx+1}: {str(e)}"})
-
-        # ---------- Face Recognition ----------
-        first_frame = frames[0]
-        img_bytes = base64.b64decode(first_frame.split(",")[1])
-        np_arr = np.frombuffer(img_bytes, np.uint8)
-        frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
-
-        embedding = DeepFace.represent(frame, model_name="Facenet", enforce_detection=False)[0]["embedding"]
-
-        # ---------- Match embedding ----------
         conn = sqlite3.connect(DB_FILE)
         c = conn.cursor()
         c.execute("SELECT name, embedding_specs, embedding_nospecs FROM students")
         students = c.fetchall()
         conn.close()
 
+        # ----- NEW: Only mark attendance for unique student -----
         best_match, best_score = None, 0.0
         for name, emb_specs, emb_nospecs in students:
             for emb_bytes in (emb_specs, emb_nospecs):
@@ -846,15 +1056,16 @@ def mark_attendance():
                 if score > best_score:
                     best_score, best_match = score, name
 
+        # ----- NEW: Threshold check -----
         if not best_match or best_score < 0.65:
             return jsonify({"status": "error", "msg": "Face not recognized"})
 
-        # Check logged-in user
+        # ----- NEW: Ensure this student's face is registered to their account -----
         user_row = db.execute("SELECT username FROM users WHERE id = ?", session["user_id"])
         if user_row[0]["username"] != best_match:
             return jsonify({"status": "error", "msg": f"Face does not match logged-in account ({user_row[0]['username']})"})
 
-        # Mark attendance
+        # ----- Mark attendance -----
         conn = sqlite3.connect(DB_FILE)
         c = conn.cursor()
         ist = pytz.timezone('Asia/Kolkata')
@@ -862,8 +1073,7 @@ def mark_attendance():
         c.execute("INSERT INTO attendance (student_name, timestamp) VALUES (?, ?)", (best_match, now))
         conn.commit()
         conn.close()
-
-        return jsonify({"status": "success", "msg": f"✅ Attendance marked for {best_match}"})
+        return jsonify({"status": "success", "msg": f"Attendance marked for {best_match}"})
 
     except Exception as e:
         return jsonify({"status": "error", "msg": str(e)})
@@ -1059,16 +1269,117 @@ def point_in_polygon(lat, lon, polygon):
         j = i
     return inside
 
+@app.route("/update_rate_limit", methods=["POST"])
+@login_required
+def update_rate_limit():
+    if session.get("role") != "admin":
+        return redirect("/")
+
+    num = request.form.get("limit_num")
+    unit = request.form.get("limit_unit")
+
+    # Combine them into your preferred format
+    new_limit_string = f"{num} per {unit}"
+
+    # Save to JSON
+    config = get_config()
+    config["login_limit"] = new_limit_string
+    
+    with open("config.json", "w") as f:
+        json.dump(config, f, indent=4)
+
+    flash(f"✅ Rate limit updated to: {new_limit_string}")
+    return redirect(request.referrer or "/admin_dashboard")
+
+@app.route("/verify_admin_page")
+@login_required
+def verify_admin_toggle():
+    if session.get("role") != "admin":
+        return redirect("/")
+    
+    # Generate a fresh 6-char CAPTCHA for this specific action
+    session["toggle_captcha"] = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+    
+    # Determine if we are turning it ON or OFF for the text
+    config = get_config()
+    target_state = "DISABLE" if config.get("admin_login_enabled") else "ENABLE"
+    
+    return render_template("verify_admin_page.html", target_state=target_state)
+
+@app.route("/confirm_admin_toggle", methods=["POST"])
+@login_required
+def confirm_admin_toggle():
+    if session.get("role") != "admin":
+        return redirect("/")
+
+    user_input = request.form.get("captcha_input", "").strip() # Strip user input too
+    
+    # 1. CAPTCHA Check
+    if user_input != session.get("toggle_captcha"):
+        flash("❌ Invalid Verification Code. Action cancelled.")
+        return redirect("/admin_dashboard")
+
+    # 2. Config Update (Pehle File Update Karo)
+    try:
+        config = get_config()
+        # Toggle current state
+        new_state = not config.get("admin_login_enabled", True)
+        config["admin_login_enabled"] = new_state
+        
+        with open("config.json", "w") as f:
+            json.dump(config, f, indent=4)
+            
+        flash(f"✅ Admin Login successfully {'Enabled' if new_state else 'Disabled'}.")
+        
+        # 3. Agar Disable kiya hai, toh current admin ko logout karna hai ya nahi?
+        # Agar tum chahte ho admin logged in rahe par naya login na ho, toh session.clear() mat chalao.
+        # Lekin security ke liye agar logout karna hai:
+        if not new_state:
+            session.clear()
+            return redirect(url_for("login"))
+
+    except Exception as e:
+        flash(f"❌ Error updating config: {str(e)}")
+        return redirect("/admin_dashboard")
+
+    return redirect("/admin_dashboard")
 @app.route("/ping", methods=["POST"])
+@limiter.exempt 
 @login_required
 def ping():
     user_id = session.get("user_id")
-    if user_id:
-        # CS50 SQL expects parameters as a tuple
+    if not user_id:
+        return "Unauthorized", 401
+    data = request.json or {}
+    page = data.get("page")
+    print("PING DEBUG >>>", repr(page), type(page), repr(user_id), type(user_id))
+    if page:
         db.execute(
-            "UPDATE users SET last_active = CURRENT_TIMESTAMP WHERE id = ?", (user_id,)
+            "UPDATE users SET last_active = CURRENT_TIMESTAMP, current_page = ? WHERE id = ?",
+            str(page), user_id,
+        )
+    else:
+        db.execute(
+            "UPDATE users SET last_active = CURRENT_TIMESTAMP WHERE id = ?",
+            user_id,
         )
     return "", 204
+@app.route("/session-expired")
+def session_expired():
+    # We clear the session here just to be safe
+    session.clear() 
+    return render_template("expired.html")
+# @app.route("/ping", methods=["POST"])
+# @login_required
+# def ping():
+#     user_id = session.get("user_id")
+#     if user_id:
+#         # CS50 SQL expects parameters as a tuple
+#         db.execute(
+#             "UPDATE users SET last_active = CURRENT_TIMESTAMP WHERE id = ?", (user_id,)
+#         )
+#     return "", 204
+
 
 
 # ---------- MAIN ----------

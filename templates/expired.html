@@ -1,0 +1,75 @@
+{% extends "layout.html" %}
+
+{% block title %}Session Expired{% endblock %}
+
+{% block main %}
+<style>
+    /* Your specific Colors */
+    .text-timeout {
+        color: #651906 !important; 
+    }
+    .border-timeout {
+        border-color: #856404 !important;
+        border-width: 2px;
+    }
+
+    /* Unified Button Styling */
+    .btn-container .btn {
+        flex: 1; 
+        transition: all 0.3s ease-in-out;
+        font-weight: 600;
+        border-width: 2px;
+        /* Start both as transparent outlines */
+        background-color: transparent;
+        color: #606e79;
+        border-color: #4d5257;
+    }
+
+    /* --- EXCLUSIVE HOVER LOGIC --- */
+
+    /* 1. When mouse enters the container area, dim both */
+    .btn-container:hover .btn {
+        opacity: 0.3;     
+        filter: blur(0.1px); 
+    }
+
+    /* 2. The specific button being hovered stays bright and turns BLUE */
+    .btn-container .btn:hover {
+        opacity: 1 !important;
+        filter: blur(0) !important;
+        transform: scale(1.05);
+        
+        /* Blue background with Black text on hover */
+        background-color: #007bff !important;
+        border-color: #007bff !important;
+        color: #000000 !important;
+        box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+    }
+</style>
+
+<div class="d-flex flex-column justify-content-center align-items-center" style="min-height: 60vh;">
+    
+    <h1 class="mb-4 text-timeout text-center fw-bold">⏳ Session Timeout</h1>
+
+    <div class="card w-75 shadow-lg border-timeout">
+        <div class="card-body text-center p-5">
+            <h3 class="card-title text-dark mb-3 fs-2">You've been logged out</h3>
+            <p class="card-text fs-4 text-muted mb-4">
+                For your security, sessions are limited to 2 minutes of inactivity. 
+                Don't worry, your data is safe!
+            </p>
+            
+            <hr class="my-4">
+            
+            <div class="d-flex gap-3 btn-container w-100">
+                <a href="/login" class="btn btn-lg py-3">
+                    Login Again
+                </a>
+                <a href="/" class="btn btn-lg py-3">
+                    Return Home
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

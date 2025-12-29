@@ -67,6 +67,20 @@
   .navbar-gradient .nav-link:hover {
     color: #f1f1f1 !important;
   }
+/* FIX: Dynamic Sizing and Overlap Prevention for Smaller Screens/Zoomed View */
+@media (max-width: 991px) {
+    /* Part 1: Shrink the Logo for smaller screens/zoom */
+    .navbar-brand img {
+        height: 50px !important; /* Reduced height */
+        width: 100px !important; /* Reduced width */
+    }
+    
+    /* Part 2: Create space for the shrunk logo to prevent overlap */
+    .navbar-nav.ms-auto {
+        /* Pushes the right menu to the left to make space */
+        margin-right: 120px !important; 
+    }
+}
 </style>
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -112,6 +126,7 @@
   </div>
 </nav>
 
+
 <!-- Flash messages -->
 {% if get_flashed_messages() %}
 <div class="alert alert-primary text-center m-2" role="alert">
@@ -131,6 +146,64 @@
     &copy; 2025 Face Attendance
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% if config.get("session_timeout_enabled") and session.get("user_id") and session.get("role") != 'admin' and session.get("role") != 'teacher' %}
+<div id="session-timer" style="
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-family: monospace;
+    z-index: 9999;
+    border: 1px solid #ff4444;
+    font-size: 14px;
+">
+    Session Ends: <span id="timer-clock">--:--</span>
+</div>
+
+<script>
+    (function() {
+        const sessionTime = "{{ session.get('end_time', '') }}";
+        if (!sessionTime) return;
+
+        const endTimeMs = Number(sessionTime) * 1000;
+        const timerElement = document.getElementById('timer-clock');
+        const timerBox = document.getElementById('session-timer');
+
+        function updateTimer() {
+            const now = Date.now();
+            const diff = endTimeMs - now;
+
+            if (diff <= 0) {
+                clearInterval(countdown);
+                window.location.href = "/session-expired";
+                return;
+            }
+
+            let totalSeconds = Math.floor(diff / 1000);
+            let minutes = Math.floor(totalSeconds / 60);
+            let seconds = totalSeconds % 60;
+
+            if (timerElement) {
+                timerElement.innerHTML = 
+                    (minutes < 10 ? '0' + minutes : minutes) + ":" + 
+                    (seconds < 10 ? '0' + seconds : seconds);
+            }
+
+            // RED ALERT logic restored
+            if (totalSeconds <= 15) {
+                if (timerBox) timerBox.style.background = '#ff4444';
+            } else {
+                if (timerBox) timerBox.style.background = 'rgba(0, 0, 0, 0.8)';
+            }
+        }
+
+        updateTimer();
+        const countdown = setInterval(updateTimer, 100);
+    })();
+</script>
+{% endif %}
 </body>
 </html>

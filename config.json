@@ -1,0 +1,6 @@
+{
+    "admin_login_enabled": true,
+    "rate_limit_enabled": false,
+    "login_limit": "500 per minute",
+    "session_timeout_enabled": true
+}

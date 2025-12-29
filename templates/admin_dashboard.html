@@ -52,5 +52,76 @@
     </div>
 
   </div>
+  <div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card p-3 shadow-sm border-{{ 'success' if config.get('session_timeout_enabled') else 'danger' }}">
+            <h5>⏱️ Session Timeout (2m)</h5>
+            <p>Current Status: 
+                <span class="badge bg-{{ 'success' if config.get('session_timeout_enabled') else 'danger' }}">
+                    {{ 'ACTIVE' if config.get('session_timeout_enabled') else 'DISABLED' }}
+                </span>
+            </p>
+            <a href="/toggle_setting/session_timeout_enabled" class="btn btn-sm btn-outline-dark">
+                {{ 'Turn OFF' if config.get('session_timeout_enabled') else 'Turn ON' }}
+            </a>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card p-3 shadow-sm border-{{ 'success' if config.get('rate_limit_enabled') else 'danger' }}">
+            <h5>🛡️ Rate Limiter</h5>
+            <p>Current Status: 
+                <span class="badge bg-{{ 'success' if config.get('rate_limit_enabled') else 'danger' }}">
+                    {{ 'ACTIVE' if config.get('rate_limit_enabled') else 'DISABLED' }}
+                </span>
+            </p>
+            <a href="/toggle_setting/rate_limit_enabled" class="btn btn-sm btn-outline-dark">
+                {{ 'Turn OFF' if config.get('rate_limit_enabled') else 'Turn ON' }}
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+        <div class="col-md-6">
+            <div class="card p-3 shadow-sm border-{{ 'success' if config.get('admin_login_enabled') else 'danger' }} h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="mb-0">🔑 Admin Login Control</h6>
+                    <span class="badge bg-{{ 'success' if config.get('admin_login_enabled') else 'danger' }}">
+                        {{ 'ENABLED' if config.get('admin_login_enabled') else 'DISABLED' }}
+                    </span>
+                </div>
+                <p class="mb-2 medium text-danger fw-bold">⚠️ Disable to block admin access. Manual verification required to re-enable.</p>
+                <a href="/verify_admin_page" class="btn btn-sm btn-outline-dark w-100 mt-auto">
+                    Change Status
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card p-3 shadow-sm border-primary h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="mb-0 text-primary">📊 Rate Limit Frequency</h6>
+                    <small class="text-muted">Live: <b>{{ config.get('login_limit') }}</b></small>
+                </div>
+                <form action="/update_rate_limit" method="POST" class="mt-auto">
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="limit_num" class="form-control" placeholder="Qty" 
+                               onkeypress="return event.charCode >= 48 && event.charCode <= 57" required>
+                        <select name="limit_unit" class="form-select" style="max-width: 80px;">
+                            <option value="second">Sec</option>
+                            <option value="minute" selected>Min</option>
+                            <option value="hour">Hr</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary">Update</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center mt-4">
+        <small class="text-muted">⚠️ Changes take effect immediately across all user sessions.</small>
+    </div>
 </div>
 {% endblock %}

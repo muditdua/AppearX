@@ -17,7 +17,7 @@
 <div class="home-content text-center">
     <h1>Welcome to Face Attendance System</h1>
     <p style="font-size: 24px">This system allows you to register and mark attendance using facial recognition.</p>
-    <p style="font-size: 24px">Use the navbar above to login and start AppearXing</p>
+    <p style="font-size: 24px">Use the navbar above to start AppearXing</p>
 </div>
 <div class="mt-4 text-center">
         <img src="{{ url_for('static', filename='bitmap.svg') }}" alt="Tagline" class="img-fluid" style="max-height: 120px;">
@@ -38,9 +38,19 @@
         </text>
     </svg>
 </div>
-{% endblock %}
 <script>
+    fetch("/ping", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ page: "Home Page" })
+}); // initial ping
+
 setInterval(() => {
-    fetch("/ping", { method: "POST" });
-}, 30000); // every 30 seconds
+    fetch("/ping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ page: "Home Page"})
+    });
+}, 10000);
 </script>
+{% endblock %}

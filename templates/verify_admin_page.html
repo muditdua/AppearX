@@ -1,0 +1,48 @@
+{% extends "layout.html" %}
+
+{% block title %}Verify Admin Toggle{% endblock %}
+
+{% block main %}
+<h1 class="mb-4 text-warning text-center">🔐 Security Verification Required</h1>
+
+<div class="card w-75 mx-auto shadow-sm border-warning">
+    <div class="card-body text-center p-5">
+        <h3 class="card-title text-dark">You are about to <strong>{{ target_state }}</strong> Admin Logins</h3>
+        
+        <p class="text-muted mt-3">
+            This is a sensitive security setting. To proceed, please enter the verification code shown below:
+        </p>
+
+        <div class="bg-light p-3 my-4 rounded border border-warning text-center">
+            <span id="captchaCode" class="fs-2 fw-bold text-dark" style="letter-spacing: 8px; user-select: none;">{{ session.get('toggle_captcha') }}</span>
+            
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-3" onclick="copyCode()">Copy</button>
+            <div id="copyMsg" class="text-success small mt-1" style="display:none;">✅ Copied!</div>
+        </div>
+
+        <form action="/confirm_admin_toggle" method="post" class="w-50 mx-auto">
+            <div class="mb-4">
+                <input type="text" name="captcha_input" class="form-control form-control-lg text-center fw-bold" 
+                       placeholder="Type code here" required autofocus>
+            </div>
+            
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-warning btn-lg fw-bold">Confirm & Update Setting</button>
+                <a href="/admin_dashboard" class="btn btn-secondary">Cancel Action</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function copyCode() {
+  // .trim() use karne se agar koi hidden space bachi bhi hogi toh woh nikal jayegi
+  const code = document.getElementById("captchaCode").innerText.trim();
+  navigator.clipboard.writeText(code).then(() => {
+    const msg = document.getElementById("copyMsg");
+    msg.style.display = "block";
+    setTimeout(() => { msg.style.display = "none"; }, 2000);
+  });
+}
+</script>
+{% endblock %}

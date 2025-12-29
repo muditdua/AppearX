@@ -1,22 +1,24 @@
 {% extends "layout.html" %}
+
 {% block title %}Register Face{% endblock %}
 
 {% block main %}
 <h2 class="mb-3 text-center">Register Face</h2>
 
+<!-- Student info (auto-filled from session) -->
 <div class="text-center mb-3">
     <p><strong>Name:</strong> {{ session['username'] }}</p>
     <p><strong>Enrollment Number:</strong> {{ session['enrollment_number'] }}</p>
 </div>
 
-<!-- Specs choice -->
+<!-- Step 1: Specs choice -->
 <div id="specsChoice" class="text-center">
     <p>Do you wear specs?</p>
     <button class="btn btn-primary" onclick="startRegistration(true)">Yes</button>
     <button class="btn btn-secondary" onclick="startRegistration(false)">No</button>
 </div>
 
-<!-- Webcam + Registration -->
+<!-- Step 2: Registration form (hidden initially) -->
 <div id="registerFormDiv" style="display:none;">
     <div class="d-flex justify-content-center mb-3">
         <video id="webcam" autoplay playsinline width="400" height="300" class="border"></video>
@@ -32,15 +34,23 @@
 <div id="phaseMessage" class="alert mt-3 text-center" style="display:none;"></div>
 
 <script>
-    setInterval(() => {
-    fetch("/ping", { method: "POST" });
-}, 30000); // every 30 seconds
 let wearSpecs = false;
+let phase2Btn = null;
 let currentPhase = 1;
 let webcamStream;
-let phase2Btn = null;
+  fetch("/ping", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ page: "Home Page" })
+}); // initial ping
 
-// Setup webcam
+setInterval(() => {
+  fetch("/ping", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ page: "Register Face"})
+  });
+}, 30000);
 async function initWebcam() {
     if (!webcamStream) {
         webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -48,7 +58,7 @@ async function initWebcam() {
     }
 }
 
-// Capture frame
+// Capture frame as base64
 function captureFrame() {
     const video = document.getElementById("webcam");
     const canvas = document.createElement("canvas");
@@ -57,7 +67,7 @@ function captureFrame() {
     canvas.getContext("2d").drawImage(video, 0, 0);
     return canvas.toDataURL("image/jpeg");
 }
-
+// Start registration
 function startRegistration(specs) {
     wearSpecs = specs;
     document.getElementById("specsChoice").style.display = "none";
@@ -72,10 +82,13 @@ function resetPhase1() {
     msgBox.innerHTML = "";
     document.getElementById("registerBtn").disabled = false;
 
+    // Remove Phase 2 button if exists
     if (phase2Btn) {
         phase2Btn.remove();
         phase2Btn = null;
     }
+
+    document.getElementById("registerBtn").style.display = "inline-block";
 }
 
 document.getElementById("registerBtn").addEventListener("click", async () => {
@@ -88,12 +101,14 @@ document.getElementById("registerBtn").addEventListener("click", async () => {
     const name = "{{ session['username'] }}";
     const enrollment = "{{ session['enrollment_number'] }}";
 
-    // ---------- SPECS FLOW ----------
+    const currentWearSpecs = wearSpecs; // true if Phase 1 with specs, false if no specs
+
     if (wearSpecs && currentPhase === 1) {
+        // Phase 1
         const resp = await fetch("/register_face", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({ name, enrollment, image: captureFrame(), phase: 1, with_specs: true })
+            body: JSON.stringify({ name, enrollment, image: captureFrame(), phase: 1, with_specs: wearSpecs })
         });
         const result = await resp.json();
 
@@ -130,6 +145,7 @@ document.getElementById("registerBtn").addEventListener("click", async () => {
                 msgBox.innerText = result2.msg;
 
                 if (result2.status === "success") {
+                    // Phase 2 complete, remove button & reset
                     phase2Btn.remove();
                     phase2Btn = null;
                     document.getElementById("registerBtn").disabled = false;
@@ -139,7 +155,7 @@ document.getElementById("registerBtn").addEventListener("click", async () => {
         }
 
     } else {
-        // ---------- NO SPECS FLOW ----------
+        // Single-phase no specs
         const resp = await fetch("/register_face", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
@@ -153,5 +169,8 @@ document.getElementById("registerBtn").addEventListener("click", async () => {
         document.getElementById("registerBtn").disabled = false;
     }
 });
+
+
 </script>
+
 {% endblock %}

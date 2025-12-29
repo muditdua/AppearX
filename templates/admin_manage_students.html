@@ -22,6 +22,7 @@
         <th>Face UUID</th>
         <th>Actions</th>
         <th>Status</th>
+        <th>Current Page</th>
       </tr>
     </thead>
     <tbody>
@@ -73,6 +74,14 @@
             <span style="display:inline-block; width:14px; height:14px; border-radius:50%; background-color:red;"></span> Offline
           {% endif %}
         </td>
+        <td>
+          {% if student.online and student.current_page %}
+            {{ student.current_page }}
+          {% else %}
+            -
+          {% endif %}
+        </td>
+
       </tr>
       {% endfor %}
     </tbody>

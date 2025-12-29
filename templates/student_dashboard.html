@@ -48,9 +48,18 @@
   </div>
 </div>
 <script>
-fetch("/ping", { method: "POST" }); // initial ping
+fetch("/ping", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ page: "Student Dashboard" })
+}); // initial ping
+
 setInterval(() => {
-    fetch("/ping", { method: "POST" });
+  fetch("/ping", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ page: "Student Dashboard"})
+  });
 }, 30000);
 </script>
 {% endblock %}
