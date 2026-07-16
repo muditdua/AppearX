@@ -318,7 +318,7 @@ def toggle_setting(setting_name):
 @limiter.limit(
     lambda: get_config().get("login_limit"), 
     methods=["POST"],
-    exempt_when=lambda: get_config().get("rate_limit_enabled") == false )
+    exempt_when=lambda: get_config().get("rate_limit_enabled") == False )
 def login():
     session.clear()
     if request.method == "POST":
@@ -1385,4 +1385,4 @@ def session_expired():
 # ---------- MAIN ----------
 if __name__ == "__main__":
     init_db()
-    app.run(debug=True)
+    app.run(host= '0.0.0.0', debug=True)
